@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Socket.IO Test Client</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      max-width: 600px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+
+    h1 {
+      color: #667eea;
+      margin-bottom: 10px;
+      font-size: 28px;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 30px;
+    }
+
+    .status.connected {
+      background: #10b981;
+      color: white;
+    }
+
+    .status.disconnected {
+      background: #ef4444;
+      color: white;
+    }
+
+    .section {
+      margin-bottom: 30px;
+    }
+
+    .section h2 {
+      color: #374151;
+      font-size: 18px;
+      margin-bottom: 15px;
+    }
+
+    input, textarea, button {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e5e7eb;
+      border-radius: 10px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      font-family: inherit;
+    }
+
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    button {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .events {
+      background: #f9fafb;
+      border-radius: 10px;
+      padding: 20px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .event-item {
+      background: white;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      border-left: 4px solid #667eea;
+      font-size: 13px;
+    }
+
+    .event-time {
+      color: #6b7280;
+      font-size: 11px;
+      margin-bottom: 5px;
+    }
+
+    .event-data {
+      color: #374151;
+      word-break: break-all;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚀 Socket.IO Test Client</h1>
+    <div id="status" class="status disconnected">Desconectado</div>
+
+    <div class="section">
+      <h2>📡 Testar Endpoint REST</h2>
+      <button onclick="testEndpoint()">GET / (Testar {"message":"OK"})</button>
+    </div>
+
+    <div class="section">
+      <h2>🔔 Emitir Evento Global</h2>
+      <input type="text" id="eventData" placeholder="Digite dados para enviar">
+      <button onclick="emitEvent()">Emitir Evento</button>
+    </div>
+
+    <div class="section">
+      <h2>🏠 Emitir para Sala</h2>
+      <div class="grid">
+        <input type="text" id="roomName" placeholder="Nome da sala">
+        <input type="text" id="roomMessage" placeholder="Mensagem">
+      </div>
+      <button onclick="emitToRoom()">Emitir para Sala</button>
+    </div>
+
+    <div class="section">
+      <h2>📨 Eventos Recebidos</h2>
+      <div id="events" class="events">
+        <p style="color: #9ca3af; text-align: center;">Nenhum evento recebido ainda...</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+  <script>
+    const API_URL = 'http://localhost:3000';
+    const socket = io(API_URL);
+    const statusEl = document.getElementById('status');
+    const eventsEl = document.getElementById('events');
+
+    // Socket.IO connection events
+    socket.on('connect', () => {
+      statusEl.textContent = 'Conectado ✓';
+      statusEl.className = 'status connected';
+      addEvent('Sistema', 'Conectado ao servidor Socket.IO');
+    });
+
+    socket.on('disconnect', () => {
+      statusEl.textContent = 'Desconectado ✗';
+      statusEl.className = 'status disconnected';
+      addEvent('Sistema', 'Desconectado do servidor');
+    });
+
+    // Listen for custom events
+    socket.on('exampleEvent', (data) => {
+      addEvent('exampleEvent', JSON.stringify(data, null, 2));
+    });
+
+    socket.on('roomMessage', (data) => {
+      addEvent('roomMessage', JSON.stringify(data, null, 2));
+    });
+
+    // Test REST endpoint
+    async function testEndpoint() {
+      try {
+        const response = await fetch(API_URL + '/');
+        const data = await response.json();
+        addEvent('REST API', `GET / → ${JSON.stringify(data)}`);
+        alert('Resposta: ' + JSON.stringify(data));
+      } catch (error) {
+        addEvent('Erro', error.message);
+        alert('Erro: ' + error.message);
+      }
+    }
+
+    // Emit event via REST API
+    async function emitEvent() {
+      const data = document.getElementById('eventData').value;
+      try {
+        const response = await fetch(API_URL + '/emit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data })
+        });
+        const result = await response.json();
+        addEvent('Emitido', `Evento enviado: ${data}`);
+      } catch (error) {
+        addEvent('Erro', error.message);
+      }
+    }
+
+    // Emit to room via REST API
+    async function emitToRoom() {
+      const room = document.getElementById('roomName').value;
+      const message = document.getElementById('roomMessage').value;
+      try {
+        const response = await fetch(API_URL + '/emit-room', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room, message })
+        });
+        const result = await response.json();
+        addEvent('Emitido', `Evento enviado para sala "${room}"`);
+      } catch (error) {
+        addEvent('Erro', error.message);
+      }
+    }
+
+    // Add event to display
+    function addEvent(type, data) {
+      const time = new Date().toLocaleTimeString('pt-BR');
+      const eventItem = document.createElement('div');
+      eventItem.className = 'event-item';
+      eventItem.innerHTML = `
+        <div class="event-time">${time} - ${type}</div>
+        <div class="event-data">${data}</div>
+      `;
+      
+      if (eventsEl.querySelector('p')) {
+        eventsEl.innerHTML = '';
+      }
+      
+      eventsEl.insertBefore(eventItem, eventsEl.firstChild);
+    }
+  </script>
+</body>
+</html>
