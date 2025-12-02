@@ -51,10 +51,6 @@ incineradorSchema.methods.formatarDados = function () {
 /**
  * Middleware para atualizar o campo 'dados' antes de salvar
  */
-incineradorSchema.pre('save', function (next) {
-    this.dados = this.formatarDados();
-    next();
-});
 
 /**
  * Método estático para criar registro a partir de dados do Arduino
